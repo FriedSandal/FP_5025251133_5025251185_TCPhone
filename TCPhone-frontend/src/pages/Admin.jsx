@@ -1,12 +1,44 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 
 const INITIAL_PRODUCTS = [
-  { id: 1, merk: 'Samsung', tipe: 'Galaxy S24 Ultra', warna: 'Abu-abu', harga: 19999000, stok: 12 },
-  { id: 2, merk: 'Apple', tipe: 'iPhone 15 Pro', warna: 'Biru', harga: 20999000, stok: 4 },
-  { id: 3, merk: 'Xiaomi', tipe: 'Xiaomi 14', warna: 'Hitam', harga: 11999000, stok: 15 },
-  { id: 4, merk: 'Oppo', tipe: 'Reno 11 Pro', warna: 'Silver', harga: 8999000, stok: 3 },
+  {
+    id: 1,
+    merk: 'Samsung',
+    tipe: 'Galaxy S24 Ultra',
+    warna: 'Abu-abu',
+    harga: 19999000,
+    stok: 12,
+    gambar: '/images/galaxy-s24-ultra.jpg',
+  },
+  {
+    id: 2,
+    merk: 'Apple',
+    tipe: 'iPhone 15 Pro',
+    warna: 'Biru',
+    harga: 20999000,
+    stok: 4,
+    gambar: '/images/iphone-15-pro.jpg',
+  },
+  {
+    id: 3,
+    merk: 'Xiaomi',
+    tipe: 'Xiaomi 14',
+    warna: 'Hitam',
+    harga: 11999000,
+    stok: 15,
+    gambar: '/images/xiaomi-14.jpg',
+  },
+  {
+    id: 4,
+    merk: 'Oppo',
+    tipe: 'Reno 11 Pro',
+    warna: 'Silver',
+    harga: 8999000,
+    stok: 3,
+    gambar: '/images/oppo-reno-11-pro.jpg',
+  },
 ];
 
 const INITIAL_ORDERS = [
@@ -14,66 +46,197 @@ const INITIAL_ORDERS = [
   { id: 'INV-2026-002', pelanggan: 'Garda', produk: 'Apple iPhone 15 Pro', total: 20999000, status: 'Dikirim' },
 ];
 
+const EMPTY_FORM = {
+  merk: '',
+  tipe: '',
+  warna: '',
+  harga: '',
+  stok: 10,
+  gambar: '',
+};
+
+function ProductImage({ src, alt, iconClassName, imgClassName }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+
+  if (!src || failedSrc === src) {
+    return (
+      <span className={`material-symbols-outlined ${iconClassName}`}>
+        smartphone
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setFailedSrc(src)}
+      className={imgClassName}
+    />
+  );
+}
+
 export default function Admin() {
-  const user = JSON.parse(localStorage.getItem('tcphone_user') || 'null');
+  let user = null;
+  try {
+    user = JSON.parse(localStorage.getItem('tcphone_user') || 'null');
+  } catch {
+    user = null;
+  }
   const isAdmin = user && user.role === 'admin';
 
   const [tab, setTab] = useState('products');
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [products, setProducts] = useState([]);
   const [orders] = useState(INITIAL_ORDERS);
   const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [isOffline, setIsOffline] = useState(false);
+  const [fetchError, setFetchError] = useState('');
+  const [actionNotice, setActionNotice] = useState(null);
+
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState({ merk: '', tipe: '', warna: '', harga: '', stok: 10 });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const loadProducts = useCallback(async () => {
+    setLoading(true);
+    setFetchError('');
+    try {
+      const res = await api.getProducts();
+      const list = Array.isArray(res) ? res : res.data || [];
+      setProducts(list);
+      setIsOffline(false);
+    } catch (err) {
+      setIsOffline(true);
+      setProducts((prev) => (prev.length ? prev : INITIAL_PRODUCTS));
+      setFetchError(
+        `Tidak dapat terhubung ke backend (${err.message || 'server tidak merespons'}). Data yang tampil adalah data sementara.`
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    api
-      .getProducts()
-      .then((res) => {
-        const list = Array.isArray(res) ? res : res.data || [];
-        if (list.length) setProducts(list);
-      })
-      .catch(() => {});
-  }, []);
+    if (!isAdmin) return;
+    loadProducts();
+  }, [isAdmin, loadProducts]);
 
   const lowStockCount = products.filter((p) => Number(p.stok) <= 5).length;
   const totalRevenue = orders.reduce((s, o) => s + o.total, 0);
 
+  const keyword = search.toLowerCase();
   const filteredProducts = products.filter(
     (p) =>
-      p.tipe.toLowerCase().includes(search.toLowerCase()) ||
-      p.merk.toLowerCase().includes(search.toLowerCase())
+      (p.tipe || '').toLowerCase().includes(keyword) ||
+      (p.merk || '').toLowerCase().includes(keyword) ||
+      (p.warna || '').toLowerCase().includes(keyword)
   );
 
   const openAdd = () => {
     setEditingId(null);
-    setForm({ merk: '', tipe: '', warna: '', harga: '', stok: 10 });
+    setForm(EMPTY_FORM);
+    setFormError('');
     setShowModal(true);
   };
 
   const openEdit = (p) => {
     setEditingId(p.id);
-    setForm({ merk: p.merk, tipe: p.tipe, warna: p.warna, harga: p.harga || '', stok: p.stok });
+    setForm({
+      merk: p.merk || '',
+      tipe: p.tipe || '',
+      warna: p.warna || '',
+      harga: p.harga ?? '',
+      stok: p.stok ?? 0,
+      gambar: p.gambar || '',
+    });
+    setFormError('');
     setShowModal(true);
+  };
+
+  const closeModal = () => {
+    if (saving) return;
+    setShowModal(false);
+    setFormError('');
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
-    const payload = { ...form, harga: Number(form.harga || 0), stok: Number(form.stok || 0) };
-    if (editingId) {
-      await api.updateProduct(editingId, payload).catch(() => {});
-      setProducts(products.map((p) => (p.id === editingId ? { ...p, ...payload } : p)));
-    } else {
-      await api.createProduct(payload).catch(() => {});
-      setProducts([...products, { id: Date.now(), ...payload }]);
+    setFormError('');
+    setActionNotice(null);
+
+    const payload = {
+      merk: form.merk.trim(),
+      tipe: form.tipe.trim(),
+      warna: form.warna.trim(),
+      harga: Number(form.harga || 0),
+      stok: Number(form.stok || 0),
+      gambar: form.gambar.trim(),
+    };
+
+    if (!payload.merk || !payload.tipe || !payload.warna) {
+      setFormError('Merk, tipe, dan warna wajib diisi.');
+      return;
     }
-    setShowModal(false);
+
+    setSaving(true);
+    try {
+      if (editingId !== null) {
+        const res = await api.updateProduct(editingId, payload);
+        const updated = res?.data && typeof res.data === 'object' ? res.data : null;
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === editingId ? { ...p, ...payload, ...(updated || {}), id: editingId } : p
+          )
+        );
+        setActionNotice({ type: 'success', text: `Produk "${payload.tipe}" berhasil diperbarui.` });
+      } else {
+        const res = await api.createProduct(payload);
+        const created = res?.data && typeof res.data === 'object' ? res.data : res;
+        const newId = created?.id ?? res?.id;
+
+        if (newId !== undefined && newId !== null) {
+          const merged = {
+            ...payload,
+            ...(created && typeof created === 'object' && created.tipe ? created : {}),
+            id: newId,
+          };
+          setProducts((prev) => [...prev, merged]);
+        } else {
+          await loadProducts();
+        }
+        setActionNotice({ type: 'success', text: `Produk "${payload.tipe}" berhasil ditambahkan.` });
+      }
+      setShowModal(false);
+    } catch (err) {
+      setFormError(
+        `Gagal menyimpan produk ke backend (${err.message || 'server tidak merespons'}). Pastikan server backend aktif lalu coba lagi.`
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Yakin ingin menghapus produk ini?')) return;
-    await api.deleteProduct(id).catch(() => {});
-    setProducts(products.filter((p) => p.id !== id));
+  const handleDelete = async (id, label) => {
+    if (!confirm(`Yakin ingin menghapus produk "${label}"?`)) return;
+    setActionNotice(null);
+    setDeletingId(id);
+    try {
+      await api.deleteProduct(id);
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+      setActionNotice({ type: 'success', text: `Produk "${label}" berhasil dihapus.` });
+    } catch (err) {
+      setActionNotice({
+        type: 'error',
+        text: `Gagal menghapus produk "${label}" (${err.message || 'server tidak merespons'}).`,
+      });
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   if (!isAdmin) {
@@ -97,7 +260,54 @@ export default function Admin() {
   }
 
   return (
-    <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* BANNER STATUS BACKEND */}
+      {isOffline && fetchError && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-800">
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm">
+            <span className="material-symbols-outlined text-[20px] shrink-0 text-amber-600">
+              warning
+            </span>
+            <p>{fetchError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={loadProducts}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-amber-300 bg-white text-xs font-bold text-amber-800 hover:bg-amber-100 transition shrink-0 disabled:opacity-50"
+          >
+            <span className="material-symbols-outlined text-[16px]">refresh</span>
+            Coba Lagi
+          </button>
+        </div>
+      )}
+
+      {/* NOTIFIKASI AKSI (TAMBAH / EDIT / HAPUS) */}
+      {actionNotice && (
+        <div
+          className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold ${
+            actionNotice.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-700'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-[18px] shrink-0">
+              {actionNotice.type === 'success' ? 'check_circle' : 'error'}
+            </span>
+            <span>{actionNotice.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionNotice(null)}
+            aria-label="Tutup notifikasi"
+            className="p-0.5 rounded-lg hover:bg-black/5 transition"
+          >
+            <span className="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+      )}
+
       {/* STATISTIK RINGKAS */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-2xl border border-light-border p-5">
@@ -162,7 +372,7 @@ export default function Admin() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama / merk HP..."
+              placeholder="Cari nama / merk / warna..."
               className="px-3.5 py-2 text-sm border border-light-border rounded-xl outline-none focus:border-light-primary"
             />
           </div>
@@ -179,44 +389,74 @@ export default function Admin() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
-                {filteredProducts.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50">
-                    <td className="py-3.5 px-5 font-bold text-slate-900">{p.tipe}</td>
-                    <td className="py-3.5 px-4 text-slate-600">
-                      {p.merk} &bull; {p.warna}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-semibold text-slate-900">
-                      Rp {Number(p.harga || 0).toLocaleString('id-ID')}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                          Number(p.stok) <= 5
-                            ? 'bg-rose-50 text-rose-700'
-                            : 'bg-emerald-50 text-emerald-700'
-                        }`}
-                      >
-                        {p.stok}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-5 text-right space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(p)}
-                        className="px-3 py-1.5 rounded-lg border border-light-border text-xs font-semibold hover:bg-slate-100"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(p.id)}
-                        className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-semibold hover:bg-rose-100"
-                      >
-                        Hapus
-                      </button>
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 px-5 text-center text-slate-500">
+                      Memuat daftar produk...
                     </td>
                   </tr>
-                ))}
+                ) : filteredProducts.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 px-5 text-center text-slate-500">
+                      {products.length === 0
+                        ? 'Belum ada produk di katalog.'
+                        : 'Tidak ada produk yang cocok dengan pencarian.'}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredProducts.map((p) => (
+                    <tr key={p.id} className="hover:bg-slate-50">
+                      <td className="py-3.5 px-5">
+                        <div className="flex items-center gap-3">
+                          <div className="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center shrink-0 overflow-hidden p-1">
+                            <ProductImage
+                              src={p.gambar}
+                              alt={`${p.merk} ${p.tipe}`}
+                              iconClassName="text-xl text-slate-400"
+                              imgClassName="w-full h-full object-contain"
+                            />
+                          </div>
+                          <span className="font-bold text-slate-900">{p.tipe}</span>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-600">
+                        {p.merk} &bull; {p.warna}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono font-semibold text-slate-900">
+                        Rp {Number(p.harga || 0).toLocaleString('id-ID')}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                            Number(p.stok) <= 5
+                              ? 'bg-rose-50 text-rose-700'
+                              : 'bg-emerald-50 text-emerald-700'
+                          }`}
+                        >
+                          {p.stok}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-5 text-right space-x-2 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(p)}
+                          disabled={deletingId === p.id}
+                          className="px-3 py-1.5 rounded-lg border border-light-border text-xs font-semibold hover:bg-slate-100 disabled:opacity-50"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(p.id, p.tipe)}
+                          disabled={deletingId === p.id}
+                          className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-semibold hover:bg-rose-100 disabled:opacity-50"
+                        >
+                          {deletingId === p.id ? 'Menghapus...' : 'Hapus'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -253,11 +493,21 @@ export default function Admin() {
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <form
             onSubmit={handleSave}
-            className="bg-white rounded-2xl border border-light-border p-6 w-full max-w-md space-y-4 shadow-xl"
+            className="bg-white rounded-2xl border border-light-border p-6 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-4 shadow-xl"
           >
             <h3 className="text-lg font-extrabold text-slate-900">
-              {editingId ? 'Edit Produk' : 'Tambah Produk Baru'}
+              {editingId !== null ? 'Edit Produk' : 'Tambah Produk Baru'}
             </h3>
+
+            {formError && (
+              <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-rose-700 text-xs font-semibold">
+                <span className="material-symbols-outlined text-[16px] shrink-0 mt-0.5">
+                  error
+                </span>
+                <span>{formError}</span>
+              </div>
+            )}
+
             <input
               type="text"
               placeholder="Merk (mis: Samsung)"
@@ -282,9 +532,11 @@ export default function Admin() {
               required
               className="w-full px-3.5 py-2.5 text-sm border border-light-border rounded-xl outline-none focus:border-light-primary"
             />
+
             <div className="grid grid-cols-2 gap-3">
               <input
                 type="number"
+                min="0"
                 placeholder="Harga (Rp)"
                 value={form.harga}
                 onChange={(e) => setForm({ ...form, harga: e.target.value })}
@@ -293,6 +545,7 @@ export default function Admin() {
               />
               <input
                 type="number"
+                min="0"
                 placeholder="Stok"
                 value={form.stok}
                 onChange={(e) => setForm({ ...form, stok: e.target.value })}
@@ -300,19 +553,48 @@ export default function Admin() {
                 className="w-full px-3.5 py-2.5 text-sm border border-light-border rounded-xl outline-none focus:border-light-primary"
               />
             </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-600">
+                URL / Path Gambar Produk (opsional)
+              </label>
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-slate-100 border border-light-border flex items-center justify-center shrink-0 overflow-hidden p-1">
+                  <ProductImage
+                    src={form.gambar.trim()}
+                    alt="Pratinjau gambar produk"
+                    iconClassName="text-2xl text-slate-400"
+                    imgClassName="w-full h-full object-contain"
+                  />
+                </div>
+                <input
+                  type="text"
+                  placeholder="/images/nama-hp.jpg atau https://..."
+                  value={form.gambar}
+                  onChange={(e) => setForm({ ...form, gambar: e.target.value })}
+                  className="flex-1 min-w-0 px-3.5 py-2.5 text-sm border border-light-border rounded-xl outline-none focus:border-light-primary"
+                />
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Kosongkan jika belum ada foto (otomatis memakai ikon smartphone).
+              </p>
+            </div>
+
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
-                className="px-4 py-2 rounded-xl border border-light-border text-sm font-semibold"
+                onClick={closeModal}
+                disabled={saving}
+                className="px-4 py-2 rounded-xl border border-light-border text-sm font-semibold disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-light-primary text-white text-sm font-bold hover:bg-light-primary-hover"
+                disabled={saving}
+                className="px-4 py-2 rounded-xl bg-light-primary text-white text-sm font-bold hover:bg-light-primary-hover disabled:opacity-60"
               >
-                Simpan
+                {saving ? 'Menyimpan...' : 'Simpan'}
               </button>
             </div>
           </form>
