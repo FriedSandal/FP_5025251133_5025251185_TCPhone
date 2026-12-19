@@ -260,7 +260,22 @@ export default function DetailProduk() {
             </button>
             <button
               type="button"
-              onClick={() => navigate('/beli-sekarang')}
+              onClick={() =>
+                navigate('/beli-sekarang', {
+                  state: {
+                    product: {
+                      id: product.id,
+                      merk: product.merk,
+                      tipe: product.tipe,
+                      warna: selectedColor,
+                      storage: selectedStorage,
+                      harga: displayPrice,
+                      qty,
+                    },
+                  },
+                })
+              }
+
               className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-light-primary text-white font-bold text-sm hover:bg-light-primary-hover shadow-sm transition"
             >
               <span className="material-symbols-outlined text-[20px]">bolt</span>
