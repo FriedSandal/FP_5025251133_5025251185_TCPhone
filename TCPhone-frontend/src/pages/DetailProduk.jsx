@@ -10,6 +10,7 @@ const FALLBACK_LIST = [
     warna: 'Abu-abu',
     stok: 12,
     harga: 19999000,
+    gambar: '/images/galaxy-s24-ultra.jpg',
     desc: 'Smartphone flagship dengan S-Pen terintegrasi, kamera 200MP, dan layar Dynamic AMOLED 2X.',
     storage: ['256GB', '512GB', '1TB'],
     colors: ['Abu-abu', 'Hitam', 'Ungu'],
@@ -21,6 +22,7 @@ const FALLBACK_LIST = [
     warna: 'Biru',
     stok: 8,
     harga: 20999000,
+    gambar: '/images/iphone-15-pro.jpg',
     desc: 'Desain titanium kelas dirgantara dengan chip A17 Pro dan kamera Pro 48MP.',
     storage: ['128GB', '256GB', '512GB'],
     colors: ['Biru', 'Hitam', 'Silver'],
@@ -32,6 +34,7 @@ const FALLBACK_LIST = [
     warna: 'Hitam',
     stok: 15,
     harga: 11999000,
+    gambar: '/images/xiaomi-14.jpg',
     desc: 'Kolaborasi optik Leica Summilux dengan performa Snapdragon 8 Gen 3.',
     storage: ['256GB', '512GB'],
     colors: ['Hitam', 'Hijau', 'Silver'],
@@ -43,11 +46,33 @@ const FALLBACK_LIST = [
     warna: 'Silver',
     stok: 10,
     harga: 8999000,
+    gambar: '/images/oppo-reno-11-pro.jpg',
     desc: 'Kamera portrait telefoto profesional dengan pengisian daya super cepat SUPERVOOC.',
     storage: ['256GB', '512GB'],
     colors: ['Silver', 'Abu-abu'],
   },
 ];
+
+function ProductImage({ src, alt, iconClassName, imgClassName }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+
+  if (!src || failedSrc === src) {
+    return (
+      <span className={`material-symbols-outlined ${iconClassName}`}>
+        smartphone
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailedSrc(src)}
+      className={imgClassName}
+    />
+  );
+}
 
 export default function DetailProduk() {
   const { id } = useParams();
@@ -58,7 +83,8 @@ export default function DetailProduk() {
   const [qty, setQty] = useState(1);
 
   useEffect(() => {
-    const fallbackItem = FALLBACK_LIST.find((p) => p.id === Number(id)) || FALLBACK_LIST[0];
+    const exactFallback = FALLBACK_LIST.find((p) => p.id === Number(id));
+    const fallbackItem = exactFallback || FALLBACK_LIST[0];
     api
       .getProductById(id)
       .then((res) => {
@@ -66,6 +92,7 @@ export default function DetailProduk() {
         setProduct({
           ...fallbackItem,
           ...data,
+          gambar: data.gambar || exactFallback?.gambar || '',
           storage: data.storage || fallbackItem.storage,
           colors: data.colors || [data.warna || fallbackItem.colors[0]],
         });
@@ -97,8 +124,13 @@ export default function DetailProduk() {
       </Link>
 
       <div className="bg-white rounded-2xl border border-light-border p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div className="lg:col-span-5 bg-slate-100 rounded-2xl p-8 flex items-center justify-center">
-          <span className="material-symbols-outlined text-[120px] text-slate-400">smartphone</span>
+        <div className="lg:col-span-5 bg-slate-100 rounded-2xl p-6 flex items-center justify-center min-h-[320px] max-h-[460px] overflow-hidden">
+          <ProductImage
+            src={product.gambar}
+            alt={`${product.merk} ${product.tipe}`}
+            iconClassName="text-[120px] text-slate-400"
+            imgClassName="w-full h-full max-h-[412px] object-contain rounded-xl"
+          />
         </div>
 
         <div className="lg:col-span-7 flex flex-col">
@@ -204,6 +236,7 @@ export default function DetailProduk() {
                 );
                 if (existing) {
                   existing.qty += qty;
+                  existing.gambar = product.gambar || existing.gambar || '';
                 } else {
                   cart.push({
                     id: product.id,
@@ -212,6 +245,7 @@ export default function DetailProduk() {
                     warna: selectedColor,
                     storage: selectedStorage,
                     harga: displayPrice,
+                    gambar: product.gambar || '',
                     qty,
                     selected: true,
                   });

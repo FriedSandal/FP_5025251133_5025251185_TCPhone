@@ -2,8 +2,42 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 const INITIAL_CART = [
-  { id: 1, merk: 'Samsung', tipe: 'Galaxy S24 Ultra', warna: 'Abu-abu', storage: '256GB', harga: 19999000, qty: 1, selected: true },
+  {
+    id: 1,
+    merk: 'Samsung',
+    tipe: 'Galaxy S24 Ultra',
+    warna: 'Abu-abu',
+    storage: '256GB',
+    harga: 19999000,
+    gambar: '/images/galaxy-s24-ultra.jpg',
+    qty: 1,
+    selected: true,
+  },
 ];
+
+const getItemKey = (item) => `${item.id}-${item.storage || ''}-${item.warna || ''}`;
+
+function ProductImage({ src, alt, iconClassName, imgClassName }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+
+  if (!src || failedSrc === src) {
+    return (
+      <span className={`material-symbols-outlined ${iconClassName}`}>
+        smartphone
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setFailedSrc(src)}
+      className={imgClassName}
+    />
+  );
+}
 
 export default function Keranjang() {
   const [items, setItems] = useState(() => {
@@ -33,8 +67,10 @@ export default function Keranjang() {
     updateItems(items.map((i) => ({ ...i, selected: next })));
   };
 
-  const toggleItem = (id) => {
-    updateItems(items.map((i) => (i.id === id ? { ...i, selected: !i.selected } : i)));
+  const toggleItem = (key) => {
+    updateItems(
+      items.map((i) => (getItemKey(i) === key ? { ...i, selected: !i.selected } : i))
+    );
   };
 
   const deleteSelected = () => {
@@ -79,32 +115,40 @@ export default function Keranjang() {
             </div>
           ) : (
             <div className="space-y-3">
-              {items.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-white rounded-2xl border border-light-border p-4 sm:p-5 flex items-center gap-4"
-                >
-                  <input
-                    type="checkbox"
-                    checked={item.selected}
-                    onChange={() => toggleItem(item.id)}
-                    className="w-4 h-4 accent-light-primary"
-                  />
-                  <div className="w-20 h-20 bg-slate-100 rounded-xl flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-3xl text-slate-400">smartphone</span>
+              {items.map((item) => {
+                const itemKey = getItemKey(item);
+                return (
+                  <div
+                    key={itemKey}
+                    className="bg-white rounded-2xl border border-light-border p-4 sm:p-5 flex items-center gap-4"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={item.selected}
+                      onChange={() => toggleItem(itemKey)}
+                      className="w-4 h-4 accent-light-primary"
+                    />
+                    <div className="w-20 h-20 bg-slate-100 rounded-xl flex items-center justify-center shrink-0 overflow-hidden p-1.5">
+                      <ProductImage
+                        src={item.gambar}
+                        alt={`${item.merk} ${item.tipe}`}
+                        iconClassName="text-3xl text-slate-400"
+                        imgClassName="w-full h-full object-contain"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-xs font-medium text-slate-500">
+                        {item.merk} &bull; {item.warna} &bull; {item.storage}
+                      </span>
+                      <h3 className="text-base font-bold text-slate-900 truncate">{item.tipe}</h3>
+                      <p className="font-mono text-sm font-bold text-light-primary mt-1">
+                        Rp {item.harga.toLocaleString('id-ID')}
+                      </p>
+                    </div>
+                    <span className="text-sm font-bold text-slate-700">x{item.qty}</span>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-xs font-medium text-slate-500">
-                      {item.merk} &bull; {item.warna} &bull; {item.storage}
-                    </span>
-                    <h3 className="text-base font-bold text-slate-900 truncate">{item.tipe}</h3>
-                    <p className="font-mono text-sm font-bold text-light-primary mt-1">
-                      Rp {item.harga.toLocaleString('id-ID')}
-                    </p>
-                  </div>
-                  <span className="text-sm font-bold text-slate-700">x{item.qty}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

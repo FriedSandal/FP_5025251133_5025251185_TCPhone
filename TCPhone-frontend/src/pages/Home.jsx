@@ -6,11 +6,65 @@ const BRANDS = ['ALL', 'Samsung', 'Apple', 'Xiaomi', 'Oppo', 'Vivo', 'Infinix'];
 const COLORS = ['ALL', 'Biru', 'Hitam', 'Abu-abu', 'Silver', 'Ungu', 'Hijau'];
 
 const FALLBACK_PRODUCTS = [
-  { id: 1, merk: 'Samsung', tipe: 'Galaxy S24 Ultra', warna: 'Abu-abu', stok: 12, harga: 19999000 },
-  { id: 2, merk: 'Apple', tipe: 'iPhone 15 Pro', warna: 'Biru', stok: 8, harga: 20999000 },
-  { id: 3, merk: 'Xiaomi', tipe: 'Xiaomi 14', warna: 'Hitam', stok: 15, harga: 11999000 },
-  { id: 4, merk: 'Oppo', tipe: 'Reno 11 Pro', warna: 'Silver', stok: 10, harga: 8999000 },
+  {
+    id: 1,
+    merk: 'Samsung',
+    tipe: 'Galaxy S24 Ultra',
+    warna: 'Abu-abu',
+    stok: 12,
+    harga: 19999000,
+    gambar: '/images/galaxy-s24-ultra.jpg',
+  },
+  {
+    id: 2,
+    merk: 'Apple',
+    tipe: 'iPhone 15 Pro',
+    warna: 'Biru',
+    stok: 8,
+    harga: 20999000,
+    gambar: '/images/iphone-15-pro.jpg',
+  },
+  {
+    id: 3,
+    merk: 'Xiaomi',
+    tipe: 'Xiaomi 14',
+    warna: 'Hitam',
+    stok: 15,
+    harga: 11999000,
+    gambar: '/images/xiaomi-14.jpg',
+  },
+  {
+    id: 4,
+    merk: 'Oppo',
+    tipe: 'Reno 11 Pro',
+    warna: 'Silver',
+    stok: 10,
+    harga: 8999000,
+    gambar: '/images/oppo-reno-11-pro.jpg',
+  },
 ];
+
+function ProductImage({ src, alt, iconClassName, imgClassName, loading = 'lazy' }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+
+  if (!src || failedSrc === src) {
+    return (
+      <span className={`material-symbols-outlined ${iconClassName}`}>
+        smartphone
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading={loading}
+      onError={() => setFailedSrc(src)}
+      className={imgClassName}
+    />
+  );
+}
 
 export default function Home() {
   const [products, setProducts] = useState([]);
@@ -67,7 +121,6 @@ export default function Home() {
           Temukan pilihan handphone terbaru dari Samsung, Apple, Xiaomi, Oppo, Vivo, dan Infinix dengan stok transparan.
         </p>
       </section>
-
 
       {/* MAIN CONTENT: SIDEBAR FILTER (LEFT) + CATALOG GRID (RIGHT) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -150,17 +203,20 @@ export default function Home() {
                   className="bg-white border border-light-border rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition"
                 >
                   <div>
-                    <div className="h-36 rounded-xl bg-slate-100 flex items-center justify-center mb-4">
-                      <span className="material-symbols-outlined text-5xl text-slate-400">
-                        smartphone
-                      </span>
+                    <div className="h-36 rounded-xl bg-slate-100 flex items-center justify-center mb-4 overflow-hidden p-2">
+                      <ProductImage
+                        src={item.gambar}
+                        alt={`${item.merk} ${item.tipe}`}
+                        iconClassName="text-5xl text-slate-400"
+                        imgClassName="w-full h-full object-contain"
+                      />
                     </div>
                     <span className="text-xs font-bold uppercase tracking-wider text-light-primary">
                       {item.merk}
                     </span>
                     <h3 className="text-base font-bold text-slate-900 mt-1">{item.tipe}</h3>
                     <p className="text-xs text-slate-500 mt-1">
-                      Warna: {item.warna} • Stok: {item.stok}
+                      Warna: {item.warna} &bull; Stok: {item.stok}
                     </p>
                     {item.harga && (
                       <p className="text-base font-extrabold text-slate-900 mt-2">
