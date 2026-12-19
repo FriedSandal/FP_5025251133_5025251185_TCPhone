@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 
+function getSavedUser() {
+  try {
+    return JSON.parse(localStorage.getItem('tcphone_user') || 'null');
+  } catch {
+    return null;
+  }
+}
+
 export default function Profil() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -11,17 +19,26 @@ export default function Profil() {
 
   useEffect(() => {
     setMode(searchParams.get('mode') === 'register' ? 'register' : 'login');
+    setMessage('');
   }, [searchParams]);
+
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [nama, setNama] = useState('');
   const [alamat, setAlamat] = useState('');
   const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const savedUser = JSON.parse(localStorage.getItem('tcphone_user') || 'null');
+  const savedUser = getSavedUser();
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setMessage('');
+  };
 
   const handleLogout = () => {
     localStorage.removeItem('tcphone_user');
+    localStorage.removeItem('tcphone_token');
     setMessage('Berhasil logout.');
     navigate('/profil');
   };
@@ -29,27 +46,47 @@ export default function Profil() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage('Memproses...');
+    setSubmitting(true);
+
     try {
       if (mode === 'login') {
-        const res = await api.login({ username, password });
-        const user = res.user || res.data || { username, role: username === 'admin' ? 'admin' : 'pembeli' };
+        const res = await api.login({
+          username: username.trim(),
+          password,
+        });
+
+        if (res.token) {
+          localStorage.setItem('tcphone_token', res.token);
+        } else {
+          localStorage.removeItem('tcphone_token');
+        }
+
+        const user = res.user || res.data || {
+          username: username.trim(),
+          role: 'pembeli',
+        };
         localStorage.setItem('tcphone_user', JSON.stringify(user));
         setMessage('Login berhasil!');
         navigate(user.role === 'admin' ? '/admin' : '/');
       } else {
-        await api.register({ nama, username, password, alamat });
+        await api.register({
+          nama: nama.trim(),
+          username: username.trim(),
+          password,
+          alamat: alamat.trim(),
+        });
+        setPassword('');
         setMessage('Registrasi berhasil! Silakan login.');
         setMode('login');
       }
     } catch (err) {
-      // Fallback login lokal saat backend belum aktif
-      if (mode === 'login' && username === 'admin' && password === 'admin') {
-        const adminUser = { username: 'admin', role: 'admin' };
-        localStorage.setItem('tcphone_user', JSON.stringify(adminUser));
-        navigate('/admin');
-        return;
-      }
-      setMessage(`Info: ${err.message}`);
+      const detail =
+        err.errors && typeof err.errors === 'object'
+          ? ` (${Object.values(err.errors).join(' ')})`
+          : '';
+      setMessage(`Info: ${err.message}${detail}`);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -62,7 +99,9 @@ export default function Profil() {
               account_circle
             </span>
             <div>
-              <h1 className="text-lg font-extrabold text-slate-900">{savedUser.username}</h1>
+              <h1 className="text-lg font-extrabold text-slate-900">
+                {savedUser.username}
+              </h1>
               <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-light-primary capitalize">
                 {savedUser.role || 'pembeli'}
               </span>
@@ -108,7 +147,7 @@ export default function Profil() {
         <div className="flex gap-2 mb-6 p-1 bg-slate-100 rounded-xl">
           <button
             type="button"
-            onClick={() => setMode('login')}
+            onClick={() => switchMode('login')}
             className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${
               mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
             }`}
@@ -117,7 +156,7 @@ export default function Profil() {
           </button>
           <button
             type="button"
-            onClick={() => setMode('register')}
+            onClick={() => switchMode('register')}
             className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${
               mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
             }`}
@@ -165,9 +204,10 @@ export default function Profil() {
           />
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-light-primary text-white text-sm font-bold hover:bg-light-primary-hover transition"
+            disabled={submitting}
+            className="w-full py-3 rounded-xl bg-light-primary text-white text-sm font-bold hover:bg-light-primary-hover transition disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            {mode === 'login' ? 'Masuk' : 'Daftar Akun'}
+            {submitting ? 'Memproses...' : mode === 'login' ? 'Masuk' : 'Daftar Akun'}
           </button>
           {message && <p className="text-xs text-center text-slate-600">{message}</p>}
         </form>
