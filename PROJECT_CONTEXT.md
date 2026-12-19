@@ -30,8 +30,24 @@ Repositori baru berada di [FriedSandal/FP_5025251133_5025251185_TCPhone](https:/
 
 Backend juga memiliki `Dockerfile` yang menjalankan PHP pada `PORT` atau port 8000 secara default.
 
+## Git dan repositori
+
+- `origin` mengarah ke [repo lama](https://github.com/IF-Pemrograman-Web-A/FP_5025251133_5025251185_TCPhone), dengan branch tujuan `garda_commit_01`.
+- `fried-sandal` mengarah ke [repo baru](https://github.com/FriedSandal/FP_5025251133_5025251185_TCPhone), dengan branch tujuan `main`.
+- Branch lokal `garda_commit_01` mengikuti `fried-sandal/main`. Gunakan tujuan eksplisit saat push dari branch tersebut.
+
+```powershell
+# Push ke repo lama
+git push origin HEAD:garda_commit_01
+
+# Push ke repo baru
+git push fried-sandal HEAD:main
+```
+
+Periksa `git status` dan `git remote -v` sebelum commit atau push. Hindari memasukkan isi `seed.sql` lokal yang mengandung data pribadi ke commit publik.
+
 ## Panduan perubahan
 
 - Saat mengubah fitur, cocokkan halaman dan fungsi di `src/services/api.js` dengan route serta controller PHP.
-- Saat mengubah data, periksa `schema.sql`, `seed.sql`, dan penggunaan kolom di controller terkait.
+- Saat mengubah data, periksa `schema.sql`, data contoh fiktif jika tersedia, dan penggunaan kolom di controller terkait.
 - Perbarui dokumentasi ini jika struktur, perintah, atau alur utama berubah.
